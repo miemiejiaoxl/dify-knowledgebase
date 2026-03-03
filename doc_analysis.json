@@ -1,0 +1,235 @@
+{
+  "summary": {
+    "total_files": 16,
+    "total_lines": 2864,
+    "total_words": 5740,
+    "total_chars": 70712,
+    "file_types": {
+      ".md": 16,
+      "数据集文件": 6,
+      "文档文件": 10
+    },
+    "top_keywords": {
+      "API": 145,
+      "数据集": 56,
+      "知识库": 32,
+      "文档": 25,
+      "段落": 18,
+      "模型": 17,
+      "OpenAPI": 16,
+      "文档块": 16
+    }
+  },
+  "files": [
+    {
+      "file": "数据集\\doc1.md",
+      "title": "获取知识库列表",
+      "lines": 162,
+      "words": 328,
+      "chars": 3743,
+      "file_type": ".md"
+    },
+    {
+      "file": "数据集\\doc2.md",
+      "title": "创建空知识库",
+      "lines": 228,
+      "words": 432,
+      "chars": 5634,
+      "file_type": ".md"
+    },
+    {
+      "file": "数据集\\doc3.md",
+      "title": "获取知识库详情",
+      "lines": 175,
+      "words": 345,
+      "chars": 4281,
+      "file_type": ".md"
+    },
+    {
+      "file": "数据集\\doc4.md",
+      "title": "删除知识库",
+      "lines": 67,
+      "words": 165,
+      "chars": 1542,
+      "file_type": ".md"
+    },
+    {
+      "file": "数据集\\doc5.md",
+      "title": "更新知识库",
+      "lines": 243,
+      "words": 452,
+      "chars": 6016,
+      "file_type": ".md"
+    },
+    {
+      "file": "数据集\\doc6.md",
+      "title": "从知识库检索块 / 测试检索",
+      "lines": 252,
+      "words": 468,
+      "chars": 6533,
+      "file_type": ".md"
+    },
+    {
+      "file": "文档\\doc1.md",
+      "title": "从文本创建文档",
+      "lines": 286,
+      "words": 542,
+      "chars": 7313,
+      "file_type": ".md"
+    },
+    {
+      "file": "文档\\doc2.md",
+      "title": "从文件创建文档",
+      "lines": 195,
+      "words": 403,
+      "chars": 4989,
+      "file_type": ".md"
+    },
+    {
+      "file": "文档\\doc3.md",
+      "title": "用文本更新文档",
+      "lines": 224,
+      "words": 448,
+      "chars": 5663,
+      "file_type": ".md"
+    },
+    {
+      "file": "文档\\doc4.md",
+      "title": "用文件更新文档",
+      "lines": 158,
+      "words": 336,
+      "chars": 3925,
+      "file_type": ".md"
+    },
+    {
+      "file": "文档\\doc5.md",
+      "title": "获取文档嵌入状态（进度）",
+      "lines": 122,
+      "words": 269,
+      "chars": 2988,
+      "file_type": ".md"
+    },
+    {
+      "file": "文档\\doc6.md",
+      "title": "获取文档详情",
+      "lines": 236,
+      "words": 466,
+      "chars": 6054,
+      "file_type": ".md"
+    },
+    {
+      "file": "文档\\doc7.md",
+      "title": "删除文档",
+      "lines": 74,
+      "words": 184,
+      "chars": 1745,
+      "file_type": ".md"
+    },
+    {
+      "file": "文档\\doc8.md",
+      "title": "获取知识库的文档列表",
+      "lines": 160,
+      "words": 322,
+      "chars": 3675,
+      "file_type": ".md"
+    },
+    {
+      "file": "文档\\doc9.md",
+      "title": "获取知识库的文档列表",
+      "lines": 160,
+      "words": 322,
+      "chars": 3675,
+      "file_type": ".md"
+    },
+    {
+      "file": "文档\\model.md",
+      "title": "获取可用的嵌入模型",
+      "lines": 122,
+      "words": 258,
+      "chars": 2936,
+      "file_type": ".md"
+    }
+  ],
+  "apis": [
+    {
+      "method": "GET",
+      "file": "数据集\\doc1.md",
+      "title": "获取知识库列表"
+    },
+    {
+      "method": "POST",
+      "file": "数据集\\doc2.md",
+      "title": "创建空知识库"
+    },
+    {
+      "method": "GET",
+      "file": "数据集\\doc3.md",
+      "title": "获取知识库详情"
+    },
+    {
+      "method": "DELETE",
+      "file": "数据集\\doc4.md",
+      "title": "删除知识库"
+    },
+    {
+      "method": "PATCH",
+      "file": "数据集\\doc5.md",
+      "title": "更新知识库"
+    },
+    {
+      "method": "POST",
+      "file": "数据集\\doc6.md",
+      "title": "从知识库检索块 / 测试检索"
+    },
+    {
+      "method": "POST",
+      "file": "文档\\doc1.md",
+      "title": "从文本创建文档"
+    },
+    {
+      "method": "POST",
+      "file": "文档\\doc2.md",
+      "title": "从文件创建文档"
+    },
+    {
+      "method": "POST",
+      "file": "文档\\doc3.md",
+      "title": "用文本更新文档"
+    },
+    {
+      "method": "POST",
+      "file": "文档\\doc4.md",
+      "title": "用文件更新文档"
+    },
+    {
+      "method": "GET",
+      "file": "文档\\doc5.md",
+      "title": "获取文档嵌入状态（进度）"
+    },
+    {
+      "method": "GET",
+      "file": "文档\\doc6.md",
+      "title": "获取文档详情"
+    },
+    {
+      "method": "DELETE",
+      "file": "文档\\doc7.md",
+      "title": "删除文档"
+    },
+    {
+      "method": "GET",
+      "file": "文档\\doc8.md",
+      "title": "获取知识库的文档列表"
+    },
+    {
+      "method": "GET",
+      "file": "文档\\doc9.md",
+      "title": "获取知识库的文档列表"
+    },
+    {
+      "method": "GET",
+      "file": "文档\\model.md",
+      "title": "获取可用的嵌入模型"
+    }
+  ]
+}

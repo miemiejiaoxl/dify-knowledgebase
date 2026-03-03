@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "additionalDirectories": [
+      "f:\\lfl\\myCode\\dify\\docs"
+    ],
+    "allow": [
+      "Read(//c/Users/86150/.claude/plugins/cache/superpowers-marketplace/superpowers/4.2.0/skills/subagent-driven-development/**)"
+    ]
+  }
+}

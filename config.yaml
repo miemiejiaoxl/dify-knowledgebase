@@ -1,0 +1,4 @@
+rabbitmq:
+  max_priority: 3
+  queue_name: dify_job_queue
+  url: amqp://user:root@localhost:5672/

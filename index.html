@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>知识库管理系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        body {
+            padding-top: 20px;
+            padding-bottom: 40px;
+            background-color: #f8f9fa;
+        }
+        
+        .dataset-card {
+            transition: all 0.3s ease;
+        }
+        
+        .dataset-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+        }
+        
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        
+        .status-active {
+            background-color: #28a745;
+        }
+        
+        .status-inactive {
+            background-color: #dc3545;
+        }
+        
+        .status-processing {
+            background-color: #ffc107;
+        }
+        
+        .card-header {
+            background-color: #f8f9fa;
+            border-bottom: 1px solid #dee2e6;
+        }
+        
+        .scrollable-table {
+            max-height: 600px;
+            overflow-y: auto;
+        }
+        
+        .action-buttons {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .action-btn {
+            flex: 1;
+        }
+        
+        .loading-spinner {
+            display: none;
+            width: 20px;
+            height: 20px;
+            border: 2px solid #f3f3f3;
+            border-top: 2px solid #007bff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .hidden {
+            display: none;
+        }
+        
+        .dataset-form {
+            background-color: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="row">
+            <div class="col-12">
+                <h1 class="text-center mb-4">知识库管理系统</h1>
+                
+                <!-- 创建知识库按钮 -->
+                <div class="mb-3">
+                    <button id="create-dataset-btn" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createDatasetModal">
+                        <i class="fas fa-plus"></i> 创建知识库
+                    </button>
+                </div>
+                
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h3>知识库列表</h3>
+                    <div>
+                        <button id="refresh-btn" class="btn btn-outline-secondary">
+                            <span class="loading-spinner" id="refresh-spinner"></span>
+                            <i class="fas fa-sync-alt"></i> 刷新
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>名称</th>
+                                <th>描述</th>
+                                <th>文档数量</th>
+                                <th>字数</th>
+                                <th>创建时间</th>
+                                <th>状态</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="datasets-table-body">
+                            <!-- 数据将通过JavaScript动态加载 -->
+                        </tbody>
+                    </table>
+                </div>
+                
+                <div id="pagination" class="mt-3">
+                    <nav aria-label="分页导航">
+                        <ul class="pagination justify-content-center" id="pagination-list">
+                            <!-- 分页按钮将通过JavaScript动态加载 -->
+                        </ul>
+                    </nav>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 创建知识库模态框 -->
+    <div class="modal fade" id="createDatasetModal" tabindex="-1" aria-labelledby="createDatasetModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="createDatasetModalLabel">创建知识库</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="create-dataset-form">
+                        <div class="mb-3">
+                            <label for="dataset-name" class="form-label">知识库名称</label>
+                            <input type="text" class="form-control" id="dataset-name" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="dataset-description" class="form-label">描述</label>
+                            <textarea class="form-control" id="dataset-description" rows="3"></textarea>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" id="submit-dataset-btn">创建</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 删除确认模态框 -->
+    <div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="deleteModalLabel">确认删除</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    确定要删除知识库 "<span id="delete-dataset-name"></span>" 吗？此操作不可撤销。
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-danger" id="confirm-delete-btn">删除</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // API配置
+        const API_BASE_URL = 'http://192.168.199.182/v1';
+        const API_KEY = 'dataset-ru6CLza4dlhGo7DBu4hAEn6H';
+        
+        // 全局变量
+        let currentDatasets = [];
+        let currentPage = 1;
+        const itemsPerPage = 10;
+        
+        // 初始化页面
+        document.addEventListener('DOMContentLoaded', function() {
+            loadDatasets();
+            
+            // 创建知识库表单提交事件
+            document.getElementById('submit-dataset-btn').addEventListener('click', function(e) {
+                e.preventDefault();
+                createDataset();
+            });
+            
+            // 刷新按钮事件
+            document.getElementById('refresh-btn').addEventListener('click', function() {
+                loadDatasets();
+            });
+        });
+        
+        // 加载知识库列表
+        async function loadDatasets(page = 1) {
+            showLoading(true);
+            try {
+                const response = await fetch(`${API_BASE_URL}/datasets?page=${page}&limit=${itemsPerPage}`, {
+                    headers: {
+                        'Authorization': `Bearer ${API_KEY}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                currentDatasets = data.data || [];
+                currentPage = page;
+                
+                renderDatasetsTable(currentDatasets);
+                renderPagination(data.total || currentDatasets.length, page);
+            } catch (error) {
+                console.error('加载知识库列表失败:', error);
+                alert('加载知识库列表失败: ' + error.message);
+            } finally {
+                showLoading(false);
+            }
+        }
+        
+        // 渲染知识库表格
+        function renderDatasetsTable(datasets) {
+            const tableBody = document.getElementById('datasets-table-body');
+            tableBody.innerHTML = '';
+            
+            datasets.forEach(dataset => {
+                const row = document.createElement('tr');
+                
+                // 格式化创建时间
+                const createdAt = new Date(dataset.created_at * 1000);
+                const formattedDate = createdAt.toLocaleString('zh-CN');
+                
+                // 状态指示器
+                let statusHtml = '';
+                if (dataset.embedding_model) {
+                    // 如果有模型（不管是默认的还是用户设置的），都显示实际的模型名称
+                    statusHtml = '<span class="status-indicator status-active"></span> ' + dataset.embedding_model;
+                } else {
+                    // embedding_model为null，表示确实未设置模型
+                    statusHtml = '<span class="status-indicator status-inactive"></span> 未设置';
+                }
+                
+                row.innerHTML = `
+                    <td>${dataset.name}</td>
+                    <td>${dataset.description || '无描述'}</td>
+                    <td>数量: ${dataset.document_count || 0}</td>
+                    <td>${dataset.word_count || 0}</td>
+                    <td>${formattedDate}</td>
+                    <td>${statusHtml}</td>
+                    <td>
+                        <div class="action-buttons">
+                            <button class="btn btn-primary btn-sm action-btn" onclick="viewDataset('${dataset.id}', '${dataset.name}')">
+                                <i class="fas fa-eye"></i> 详情
+                            </button>
+                            <button class="btn btn-danger btn-sm action-btn" onclick="showDeleteModal('${dataset.id}', '${dataset.name}')">
+                                <i class="fas fa-trash"></i> 删除
+                            </button>
+                        </div>
+                    </td>
+                `;
+                
+                tableBody.appendChild(row);
+            });
+        }
+        
+        // 渲染分页
+        function renderPagination(totalItems, currentPage) {
+            const paginationList = document.getElementById('pagination-list');
+            paginationList.innerHTML = '';
+            
+            const totalPages = Math.ceil(totalItems / itemsPerPage);
+            
+            // 上一页按钮
+            const prevPage = document.createElement('li');
+            prevPage.className = `page-item ${currentPage === 1 ? 'disabled' : ''}`;
+            prevPage.innerHTML = `<a class="page-link" href="#" onclick="loadDatasets(${Math.max(1, currentPage - 1)})">上一页</a>`;
+            paginationList.appendChild(prevPage);
+            
+            // 页码按钮
+            for (let i = 1; i <= totalPages; i++) {
+                const pageItem = document.createElement('li');
+                pageItem.className = `page-item ${i === currentPage ? 'active' : ''}`;
+                pageItem.innerHTML = `<a class="page-link" href="#" onclick="loadDatasets(${i})">${i}</a>`;
+                paginationList.appendChild(pageItem);
+            }
+            
+            // 下一页按钮
+            const nextPage = document.createElement('li');
+            nextPage.className = `page-item ${currentPage === totalPages ? 'disabled' : ''}`;
+            nextPage.innerHTML = `<a class="page-link" href="#" onclick="loadDatasets(${Math.min(totalPages, currentPage + 1)})">下一页</a>`;
+            paginationList.appendChild(nextPage);
+        }
+        
+        // 创建知识库
+        async function createDataset() {
+            const name = document.getElementById('dataset-name').value;
+            const description = document.getElementById('dataset-description').value;
+            
+            try {
+                const requestBody = {
+                    name: name,
+                    description: description,
+                    indexing_technique: 'economy' // 统一使用经济索引
+                };
+                
+                const response = await fetch(`${API_BASE_URL}/datasets`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${API_KEY}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(requestBody)
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                // 清空表单
+                document.getElementById('create-dataset-form').reset();
+                
+                // 关闭模态框
+                const createDatasetModal = bootstrap.Modal.getInstance(document.getElementById('createDatasetModal'));
+                createDatasetModal.hide();
+                
+                // 重新加载列表
+                loadDatasets();
+                
+                alert('知识库创建成功！');
+            } catch (error) {
+                console.error('创建知识库失败:', error);
+                alert('创建知识库失败: ' + error.message);
+            }
+        }
+        
+        // 查看知识库详情
+        function viewDataset(datasetId, datasetName) {
+            window.location.href = `dataset-detail.html?id=${datasetId}&name=${encodeURIComponent(datasetName)}`;
+        }
+        
+        // 显示删除确认模态框
+        function showDeleteModal(datasetId, datasetName) {
+            document.getElementById('delete-dataset-name').textContent = datasetName;
+            document.getElementById('confirm-delete-btn').dataset.datasetId = datasetId;
+            const deleteModal = new bootstrap.Modal(document.getElementById('deleteModal'));
+            deleteModal.show();
+        }
+        
+        // 删除知识库
+        async function deleteDataset(datasetId) {
+            try {
+                const response = await fetch(`${API_BASE_URL}/datasets/${datasetId}`, {
+                    method: 'DELETE',
+                    headers: {
+                        'Authorization': `Bearer ${API_KEY}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                // 关闭模态框
+                const deleteModal = bootstrap.Modal.getInstance(document.getElementById('deleteModal'));
+                deleteModal.hide();
+                
+                // 重新加载列表
+                loadDatasets();
+                
+                alert('知识库删除成功！');
+            } catch (error) {
+                console.error('删除知识库失败:', error);
+                alert('删除知识库失败: ' + error.message);
+            }
+        }
+        
+        // 删除确认按钮事件
+        document.getElementById('confirm-delete-btn').addEventListener('click', function() {
+            const datasetId = this.dataset.datasetId;
+            deleteDataset(datasetId);
+        });
+        
+        // 显示/隐藏加载状态
+        function showLoading(show) {
+            const spinner = document.getElementById('refresh-spinner');
+            if (show) {
+                spinner.style.display = 'inline-block';
+            } else {
+                spinner.style.display = 'none';
+            }
+        }
+    </script>
+</body>
+</html>

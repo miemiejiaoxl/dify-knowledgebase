@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>知识库详情 - 知识库管理系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        body {
+            padding-top: 20px;
+            padding-bottom: 40px;
+            background-color: #f8f9fa;
+        }
+        
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        
+        .status-active {
+            background-color: #28a745;
+        }
+        
+        .status-inactive {
+            background-color: #dc3545;
+        }
+        
+        .status-processing {
+            background-color: #ffc107;
+        }
+        
+        .status-completed {
+            background-color: #17a2b8;
+        }
+        
+        .card {
+            margin-bottom: 20px;
+            transition: all 0.3s ease;
+        }
+        
+        .card-header {
+            background-color: #f8f9fa;
+            border-bottom: 1px solid #dee2e6;
+        }
+        
+        .document-list {
+            max-height: 500px;
+            overflow-y: auto;
+        }
+        
+        .upload-area {
+            border: 2px dashed #ccc;
+            border-radius: 8px;
+            padding: 40px;
+            text-align: center;
+            margin-bottom: 20px;
+            transition: border-color 0.3s;
+        }
+        
+        .upload-area:hover, .upload-area.dragover {
+            border-color: #007bff;
+            background-color: #f8f9ff;
+        }
+        
+        .loading-spinner {
+            display: none;
+            width: 20px;
+            height: 20px;
+            border: 2px solid #f3f3f3;
+            border-top: 2px solid #007bff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .hidden {
+            display: none;
+        }
+        
+        .settings-section {
+            background-color: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        
+        .indexing-mode {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .indexing-option {
+            flex: 1;
+            padding: 15px;
+            border: 2px solid #dee2e6;
+            border-radius: 8px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .indexing-option:hover {
+            border-color: #007bff;
+            background-color: #f8f9ff;
+        }
+        
+        .indexing-option.active {
+            border-color: #007bff;
+            background-color: #e7f1ff;
+        }
+        
+        .segmentation-mode {
+            margin-bottom: 20px;
+        }
+        
+        .segmentation-option {
+            margin-bottom: 15px;
+        }
+        
+        .segmentation-form {
+            margin-top: 15px;
+            padding: 15px;
+            background-color: #fff;
+            border-radius: 8px;
+            border: 1px solid #dee2e6;
+        }
+        
+        .progress-bar {
+            height: 10px;
+        }
+        
+        .document-item {
+            border-left: 4px solid #007bff;
+            margin-bottom: 10px;
+        }
+        
+        .document-item.processing {
+            border-left-color: #ffc107;
+        }
+        
+        .document-item.completed {
+            border-left-color: #28a745;
+        }
+        
+        .document-item.failed {
+            border-left-color: #dc3545;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="row">
+            <div class="col-12">
+                <h1 class="text-center mb-4">
+                    <a href="index.html" class="btn btn-outline-secondary btn-sm me-2"><i class="fas fa-arrow-left"></i></a>
+                    知识库详情: <span id="dataset-name">加载中...</span>
+                </h1>
+                
+                
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">文件上传</h5>
+                        <div>
+                            <button id="refresh-documents-btn" class="btn btn-outline-secondary btn-sm">
+                                <span class="loading-spinner" id="refresh-documents-spinner"></span>
+                                <i class="fas fa-sync-alt"></i> 刷新
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <button id="select-files-btn" class="btn btn-primary">添加文件</button>
+                        <input type="file" id="file-input" class="hidden" multiple>
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">文档列表</h5>
+                        <div class="d-flex">
+                            <select class="form-select form-select-sm me-2" id="status-filter" style="width: auto;">
+                                <option value="">全部状态</option>
+                                <option value="indexing">索引中</option>
+                                <option value="completed">已完成</option>
+                                <option value="error">错误</option>
+                            </select>
+                            <div class="input-group" style="width: 300px;">
+                                <input type="text" class="form-control form-control-sm" id="search-input" placeholder="搜索文档...">
+                                <button class="btn btn-outline-secondary btn-sm" type="button" id="search-btn"><i class="fas fa-search"></i></button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="document-list" id="document-list">
+                            <!-- 文档列表将通过JavaScript动态加载 -->
+                        </div>
+                        
+                        <div id="pagination" class="mt-3">
+                            <nav aria-label="分页导航">
+                                <ul class="pagination justify-content-center" id="pagination-list">
+                                    <!-- 分页按钮将通过JavaScript动态加载 -->
+                                </ul>
+                            </nav>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 添加文件模态框 -->
+    <div class="modal fade" id="addFileModal" tabindex="-1" aria-labelledby="addFileModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="addFileModalLabel">添加文件</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="add-file-form">
+                        <div class="mb-3">
+                            <label for="file-input-modal" class="form-label">选择文件</label>
+                            <input type="file" class="form-control" id="file-input-modal" multiple>
+                            <div class="form-text">支持多种文件格式：PDF, DOCX, TXT, MD等</div>
+                        </div>
+                        <div class="mb-3">
+                            <div id="selected-files-list" class="border rounded p-3 bg-light" style="max-height: 200px; overflow-y: auto;">
+                                <p class="text-muted">未选择文件</p>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label">索引方式</label>
+                            <div class="indexing-mode">
+                                <div class="indexing-option active" data-mode="high_quality">
+                                    <h5>高质量</h5>
+                                    <p>更准确的检索结果，但处理时间较长</p>
+                                </div>
+                                <div class="indexing-option" data-mode="economy">
+                                    <h5>经济</h5>
+                                    <p>更快的处理速度，但检索精度较低</p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label">分段设置</label>
+                            <div class="segmentation-mode">
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="radio" name="segmentation-mode" id="segmentation-generic" value="generic" checked>
+                                    <label class="form-check-label" for="segmentation-generic">通用模式</label>
+                                </div>
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="radio" name="segmentation-mode" id="segmentation-hierarchical" value="hierarchical">
+                                    <label class="form-check-label" for="segmentation-hierarchical">父子分块</label>
+                                </div>
+                            </div>
+                            
+                            <div id="generic-settings" class="segmentation-form">
+                                <div class="row">
+                                    <div class="col-md-4">
+                                        <label for="generic-separator" class="form-label">分段标识符</label>
+                                        <input type="text" class="form-control" id="generic-separator" value="
+">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label for="generic-max-tokens" class="form-label">分段长度</label>
+                                        <input type="number" class="form-control" id="generic-max-tokens" value="500">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label for="generic-chunk-overlap" class="form-label">分段重叠</label>
+                                        <input type="number" class="form-control" id="generic-chunk-overlap" value="50">
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div id="hierarchical-settings" class="segmentation-form hidden">
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <h6>父块设置</h6>
+                                        <div class="mb-3">
+                                            <label for="parent-separator" class="form-label">父块分隔符</label>
+                                            <input type="text" class="form-control" id="parent-separator" value="
+">
+                                        </div>
+                                        <div class="mb-3">
+                                            <label for="parent-max-tokens" class="form-label">分段长度</label>
+                                            <input type="number" class="form-control" id="parent-max-tokens" value="1000">
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <h6>子块设置</h6>
+                                        <div class="mb-3">
+                                            <label for="subchunk-separator" class="form-label">子块分隔符</label>
+                                            <input type="text" class="form-control" id="subchunk-separator" value="
+">
+                                        </div>
+                                        <div class="mb-3">
+                                            <label for="subchunk-max-tokens" class="form-label">分段长度</label>
+                                            <input type="number" class="form-control" id="subchunk-max-tokens" value="200">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="embedding-model" class="form-label">词嵌入模型</label>
+                            <select class="form-select" id="embedding-model" disabled>
+                                <option value="">选择词嵌入模型</option>
+                            </select>
+                            <div class="form-text">首次上传文件时选择模型，后续不可修改</div>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" id="upload-files-btn">上传文件</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 删除确认模态框 -->
+    <div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="deleteModalLabel">确认删除</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    确定要删除文档 "<span id="delete-document-name"></span>" 吗？此操作不可撤销。
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-danger" id="confirm-delete-btn">删除</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // API配置
+        const API_BASE_URL = 'http://192.168.199.182/v1';
+        const API_KEY = 'dataset-ru6CLza4dlhGo7DBu4hAEn6H';
+        
+        // 全局变量
+        let datasetId = null;
+        let datasetName = null;
+        let currentDocuments = [];
+        let currentPage = 1;
+        const itemsPerPage = 10;
+        let isPolling = false;
+        let selectedFiles = [];
+        
+        // 加载模型列表
+        async function loadEmbeddingModels() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/workspaces/current/models/model-types/text-embedding`, {
+                    headers: {
+                        'Authorization': `Bearer ${API_KEY}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                const modelSelect = document.getElementById('embedding-model');
+                modelSelect.innerHTML = '<option value="">选择词嵌入模型</option>';
+                
+                if (data.data && Array.isArray(data.data)) {
+                    data.data.forEach(provider => {
+                        if (Array.isArray(provider.models)) {
+                            provider.models.forEach(model => {
+                                const option = document.createElement('option');
+                                option.value = model.model;
+                                option.textContent = model.model;
+                                modelSelect.appendChild(option);
+                            });
+                        }
+                    });
+                }
+            } catch (error) {
+                console.error('加载模型列表失败:', error);
+                // 如果加载失败，提供默认选项
+                const modelSelect = document.getElementById('embedding-model');
+                modelSelect.innerHTML = '<option value="">选择词嵌入模型</option>';
+                const defaultModels = [
+                    'text-embedding-ada-002',
+                    'text-embedding-3-small',
+                    'text-embedding-3-large'
+                ];
+                defaultModels.forEach(model => {
+                    const option = document.createElement('option');
+                    option.value = model;
+                    option.textContent = model;
+                    modelSelect.appendChild(option);
+                });
+            }
+        }
+
+        // 初始化页面
+        document.addEventListener('DOMContentLoaded', function() {
+            // 从URL参数获取知识库ID和名称
+            const urlParams = new URLSearchParams(window.location.search);
+            datasetId = urlParams.get('id');
+            datasetName = decodeURIComponent(urlParams.get('name') || '');
+            
+            if (!datasetId) {
+                alert('缺少知识库ID参数');
+                window.location.href = 'index.html';
+                return;
+            }
+            
+            document.getElementById('dataset-name').textContent = datasetName;
+            
+            loadDatasetSettings();
+            loadDocuments();
+            
+            // 添加文件按钮事件（使用模态框）
+            document.getElementById('select-files-btn').addEventListener('click', function() {
+                const addFileModal = new bootstrap.Modal(document.getElementById('addFileModal'));
+                addFileModal.show();
+            });
+            
+            // 模态框中的文件选择事件
+            document.getElementById('file-input-modal').addEventListener('change', function(e) {
+                selectedFiles = Array.from(e.target.files);
+                updateSelectedFilesList();
+            });
+            
+            // 上传文件按钮事件（模态框中）
+            document.getElementById('upload-files-btn').addEventListener('click', uploadFilesFromModal);
+            
+            // 刷新按钮事件
+            document.getElementById('refresh-documents-btn').addEventListener('click', function() {
+                loadDocuments();
+            });
+            
+            // 索引方式选择事件（在模态框中）
+            document.querySelectorAll('#addFileModal .indexing-option').forEach(option => {
+                option.addEventListener('click', function() {
+                    document.querySelectorAll('#addFileModal .indexing-option').forEach(opt => {
+                        opt.classList.remove('active');
+                    });
+                    this.classList.add('active');
+                });
+            });
+            
+            // 分段模式切换事件（在模态框中）
+            document.querySelectorAll('#addFileModal input[name="segmentation-mode"]').forEach(input => {
+                input.addEventListener('change', function() {
+                    if (this.value === 'generic') {
+                        document.getElementById('generic-settings').classList.remove('hidden');
+                        document.getElementById('hierarchical-settings').classList.add('hidden');
+                    } else {
+                        document.getElementById('generic-settings').classList.add('hidden');
+                        document.getElementById('hierarchical-settings').classList.remove('hidden');
+                    }
+                });
+            });
+        });
+
+        // 加载知识库设置
+        async function loadDatasetSettings() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/datasets/${datasetId}`, {
+                    headers: {
+                        'Authorization': `Bearer ${API_KEY}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const dataset = await response.json();
+                
+                // 设置索引方式 - 默认设置为高质量，允许用户在首次上传时选择
+                document.querySelector('.indexing-option[data-mode="high_quality"]').classList.add('active');
+                document.querySelector('.indexing-option[data-mode="economy"]').classList.remove('active');
+                
+                // 设置词嵌入模型
+                if (dataset.embedding_model) {
+                    // 如果知识库已设置模型（不管是默认值还是其他模型），则加载模型列表并选择该模型
+                    await loadEmbeddingModels();
+                    document.getElementById('embedding-model').value = dataset.embedding_model;
+                    document.getElementById('embedding-model').disabled = true; // 禁用选择
+                    document.getElementById('embedding-model').title = '知识库已选择模型，不可修改';
+                } else {
+                    // 如果知识库未设置模型，则加载模型列表供用户选择
+                    await loadEmbeddingModels();
+                    document.getElementById('embedding-model').disabled = false;
+                    document.getElementById('embedding-model').title = '';
+                    // 确保默认选中"选择词嵌入模型"选项
+                    document.getElementById('embedding-model').value = '';
+                }
+            } catch (error) {
+                console.error('加载知识库设置失败:', error);
+                // 使用默认设置
+                document.querySelector('.indexing-option[data-mode="high_quality"]').classList.add('active');
+                document.querySelector('.indexing-option[data-mode="economy"]').classList.remove('active');
+            }
+        }
+
+        // 在模态框显示时加载知识库设置
+        document.addEventListener('shown.bs.modal', function (event) {
+            const modal = event.target;
+            if (modal.id === 'addFileModal') {
+                // 确保模态框中的模型选择正确
+                loadDatasetSettings();
+            }
+        });
+
+        // 更新知识库设置（用于更新词嵌入模型）
+        async function updateDatasetEmbeddingModel(embeddingModel) {
+            try {
+                const response = await fetch(`${API_BASE_URL}/datasets/${datasetId}`, {
+                    method: 'PATCH',
+                    headers: {
+                        'Authorization': `Bearer ${API_KEY}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        embedding_model: embeddingModel
+                    })
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                return await response.json();
+            } catch (error) {
+                console.error('更新知识库设置失败:', error);
+                throw error;
+            }
+        }
+
+        // 更新选中文件列表显示
+        function updateSelectedFilesList() {
+            const selectedFilesList = document.getElementById('selected-files-list');
+            if (selectedFiles.length === 0) {
+                selectedFilesList.innerHTML = '<p class="text-muted">未选择文件</p>';
+            } else {
+                selectedFilesList.innerHTML = '<ul class="list-group">';
+                selectedFiles.forEach(file => {
+                    selectedFilesList.innerHTML += `<li class="list-group-item d-flex justify-content-between align-items-center">${file.name} <span class="badge bg-primary rounded-pill">${(file.size/1024).toFixed(2)} KB</span></li>`;
+                });
+                selectedFilesList.innerHTML += '</ul>';
+            }
+        }
+
+        // 从模态框上传文件
+        async function uploadFilesFromModal() {
+            if (selectedFiles.length === 0) {
+                alert('请先选择要上传的文件');
+                return;
+            }
+            
+            // 检查是否已选择词嵌入模型
+            const embeddingModelSelect = document.getElementById('embedding-model');
+            const embeddingModel = embeddingModelSelect.value;
+            if (!embeddingModel) {
+                alert('请先选择词嵌入模型');
+                return;
+            }
+            
+            // 检查当前知识库是否已设置模型（排除默认值）
+            const currentDatasetResponse = await fetch(`${API_BASE_URL}/datasets/${datasetId}`, {
+                headers: {
+                    'Authorization': `Bearer ${API_KEY}`,
+                    'Content-Type': 'application/json'
+                }
+            });
+            const currentDataset = await currentDatasetResponse.json();
+            
+            // 如果知识库未设置模型或使用默认值，则在上传前先更新模型设置
+            if (!currentDataset.embedding_model || currentDataset.embedding_model === 'qwen3-embedding-8b-local') {
+                try {
+                    await updateDatasetEmbeddingModel(embeddingModel);
+                    // 更新页面上的模型选择框状态，使其变为不可修改
+                    embeddingModelSelect.disabled = true;
+                    embeddingModelSelect.title = '知识库已选择模型，不可修改';
+                } catch (error) {
+                    console.error('更新知识库模型设置失败:', error);
+                    alert('更新知识库模型设置失败: ' + error.message);
+                    return;
+                }
+            }
+            
+            // 获取当前设置
+            const indexingMode = document.querySelector('.indexing-option.active').dataset.mode;
+            const segmentationMode = document.querySelector('input[name="segmentation-mode"]:checked').value;
+            
+            // 根据文档API，使用正确的上传端点和格式
+            for (const file of selectedFiles) {
+                const formData = new FormData();
+                
+                // 根据API文档，需要将文档元数据和处理规则作为JSON字符串放在data字段中
+                // 需要包含必需的pre_processing_rules
+                const documentData = {
+                    indexing_technique: indexingMode,
+                    process_rule: {
+                        mode: segmentationMode === 'generic' ? 'custom' : 'hierarchical',
+                        rules: {
+                            pre_processing_rules: [
+                                { id: "remove_extra_spaces", enabled: true },
+                                { id: "remove_urls_emails", enabled: false }
+                            ],
+                            segmentation: {
+                                separator: segmentationMode === 'generic' 
+                                    ? document.getElementById('generic-separator').value 
+                                    : document.getElementById('parent-separator').value,
+                                max_tokens: segmentationMode === 'generic' 
+                                    ? parseInt(document.getElementById('generic-max-tokens').value) 
+                                    : parseInt(document.getElementById('parent-max-tokens').value),
+                                chunk_overlap: segmentationMode === 'generic'
+                                    ? parseInt(document.getElementById('generic-chunk-overlap').value)
+                                    : 50 // 默认值
+                            }
+                        }
+                    },
+                    embedding_model: embeddingModel
+                };
+                
+                formData.append('file', file);
+                formData.append('data', JSON.stringify(documentData));
+                
+                try {
+                    const response = await fetch(`${API_BASE_URL}/datasets/${datasetId}/document/create_by_file`, {
+                        method: 'POST',
+                        headers: {
+                            'Authorization': `Bearer ${API_KEY}`
+                        },
+                        body: formData
+                    });
+                    
+                    if (!response.ok) {
+                        const errorData = await response.json().catch(() => ({}));
+                        throw new Error(`上传文件 ${file.name} 失败: ${response.status} ${errorData.message || ''}`);
+                    }
+                    
+                    const result = await response.json();
+                    console.log(`文件 ${file.name} 上传成功`, result);
+                } catch (error) {
+                    console.error(`上传文件 ${file.name} 失败:`, error);
+                    alert(`上传文件 ${file.name} 失败: ${error.message}`);
+                }
+            }
+            
+            // 清空选中文件
+            selectedFiles = [];
+            updateSelectedFilesList();
+            
+            // 关闭模态框
+            const addFileModal = bootstrap.Modal.getInstance(document.getElementById('addFileModal'));
+            addFileModal.hide();
+            
+            // 重新加载文档列表
+            loadDocuments();
+            
+            alert('文件上传请求已发送，正在处理中...');
+        }
+        
+        
+        // 加载文档列表
+        async function loadDocuments(page = 1) {
+            showLoading(true);
+            try {
+                const response = await fetch(`${API_BASE_URL}/datasets/${datasetId}/documents?page=${page}&limit=${itemsPerPage}`, {
+                    headers: {
+                        'Authorization': `Bearer ${API_KEY}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                currentDocuments = data.data || [];
+                currentPage = page;
+                
+                renderDocumentsList(currentDocuments);
+                renderPagination(data.total || currentDocuments.length, page);
+                
+                // 开始轮询以更新状态
+                startPolling();
+            } catch (error) {
+                console.error('加载文档列表失败:', error);
+                alert('加载文档列表失败: ' + error.message);
+            } finally {
+                showLoading(false);
+            }
+        }
+        
+        // 渲染文档列表
+        function renderDocumentsList(documents) {
+            const documentList = document.getElementById('document-list');
+            documentList.innerHTML = '';
+            
+            documents.forEach(doc => {
+                const docItem = document.createElement('div');
+                
+                // 格式化创建时间
+                const createdAt = new Date(doc.created_at * 1000);
+                const formattedDate = createdAt.toLocaleString('zh-CN');
+                
+                // 状态文本和颜色
+                let statusText = '未知';
+                let statusClass = '';
+                let statusIndicator = '<span class="status-indicator status-inactive"></span>';
+                
+                // 检查API响应中的实际状态字段名称
+                let docStatus = doc.status || doc.indexing_status || doc.display_status || 'unknown';
+                
+                switch(docStatus) {
+                    case 'indexing':
+                    case 'queuing':
+                    case 'parsing':
+                    case 'splitting':
+                        statusText = '索引中';
+                        statusClass = 'processing';
+                        statusIndicator = '<span class="status-indicator status-processing"></span>';
+                        break;
+                    case 'completed':
+                    case 'finished':
+                        statusText = '已完成';
+                        statusClass = 'completed';
+                        statusIndicator = '<span class="status-indicator status-completed"></span>';
+                        break;
+                    case 'error':
+                    case 'failed':
+                        statusText = '错误';
+                        statusClass = 'failed';
+                        statusIndicator = '<span class="status-indicator status-inactive"></span>';
+                        break;
+                    default:
+                        statusText = docStatus;
+                        statusClass = 'processing';
+                        statusIndicator = '<span class="status-indicator status-inactive"></span>';
+                }
+                
+                docItem.className = `card document-item ${statusClass}`;
+                docItem.innerHTML = `
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h6 class="card-title mb-1">${doc.name}</h6>
+                                <div class="text-muted small">
+                                    <div>${statusIndicator} ${statusText}</div>
+                                    <div>字数: ${doc.tokens || 0}, 创建时间: ${formattedDate}</div>
+                                </div>
+                            </div>
+                            <div>
+                                <button class="btn btn-sm btn-danger" onclick="showDeleteDocumentModal('${doc.id}', '${doc.name}')">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                        ${doc.status === 'indexing' ? `
+                        <div class="progress mt-2">
+                            <div class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width: 60%"></div>
+                        </div>
+                        ` : ''}
+                    </div>
+                `;
+                
+                documentList.appendChild(docItem);
+            });
+        }
+        
+        // 渲染分页
+        function renderPagination(totalItems, currentPage) {
+            const paginationList = document.getElementById('pagination-list');
+            paginationList.innerHTML = '';
+            
+            const totalPages = Math.ceil(totalItems / itemsPerPage);
+            
+            // 上一页按钮
+            const prevPage = document.createElement('li');
+            prevPage.className = `page-item ${currentPage === 1 ? 'disabled' : ''}`;
+            prevPage.innerHTML = `<a class="page-link" href="#" onclick="loadDocuments(${Math.max(1, currentPage - 1)})">上一页</a>`;
+            paginationList.appendChild(prevPage);
+            
+            // 页码按钮
+            for (let i = 1; i <= totalPages; i++) {
+                const pageItem = document.createElement('li');
+                pageItem.className = `page-item ${i === currentPage ? 'active' : ''}`;
+                pageItem.innerHTML = `<a class="page-link" href="#" onclick="loadDocuments(${i})">${i}</a>`;
+                paginationList.appendChild(pageItem);
+            }
+            
+            // 下一页按钮
+            const nextPage = document.createElement('li');
+            nextPage.className = `page-item ${currentPage === totalPages ? 'disabled' : ''}`;
+            nextPage.innerHTML = `<a class="page-link" href="#" onclick="loadDocuments(${Math.min(totalPages, currentPage + 1)})">下一页</a>`;
+            paginationList.appendChild(nextPage);
+        }
+        
+        // 开始轮询更新文档状态
+        function startPolling() {
+            if (isPolling) return;
+            isPolling = true;
+            
+            // 模拟轮询更新文档状态
+            setInterval(() => {
+                if (currentDocuments.some(doc => doc.status === 'indexing')) {
+                    // 模拟更新状态
+                    currentDocuments = currentDocuments.map(doc => {
+                        if (doc.status === 'indexing' && Math.random() > 0.7) {
+                            return {...doc, status: 'completed'};
+                        }
+                        return doc;
+                    });
+                    
+                    // 重新渲染列表
+                    renderDocumentsList(currentDocuments);
+                } else {
+                    // 如果没有正在索引的文档，则停止轮询
+                    isPolling = false;
+                }
+            }, 3000); // 每3秒检查一次
+        }
+        
+        // 显示删除文档确认模态框
+        function showDeleteDocumentModal(documentId, documentName) {
+            document.getElementById('delete-document-name').textContent = documentName;
+            document.getElementById('confirm-delete-btn').dataset.documentId = documentId;
+            const deleteModal = new bootstrap.Modal(document.getElementById('deleteModal'));
+            deleteModal.show();
+        }
+        
+        // 删除文档
+        async function deleteDocument(documentId) {
+            try {
+                const response = await fetch(`${API_BASE_URL}/datasets/${datasetId}/documents/${documentId}`, {
+                    method: 'DELETE',
+                    headers: {
+                        'Authorization': `Bearer ${API_KEY}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                // 关闭模态框
+                const deleteModal = bootstrap.Modal.getInstance(document.getElementById('deleteModal'));
+                deleteModal.hide();
+                
+                // 重新加载列表
+                loadDocuments();
+                
+                alert('文档删除成功！');
+            } catch (error) {
+                console.error('删除文档失败:', error);
+                alert('删除文档失败: ' + error.message);
+            }
+        }
+        
+        // 删除确认按钮事件
+        document.getElementById('confirm-delete-btn').addEventListener('click', function() {
+            const documentId = this.dataset.documentId;
+            deleteDocument(documentId);
+        });
+        
+        // 显示/隐藏加载状态
+        function showLoading(show) {
+            const spinner = document.getElementById('refresh-documents-spinner');
+            if (show) {
+                spinner.style.display = 'inline-block';
+            } else {
+                spinner.style.display = 'none';
+            }
+        }
+    </script>
+</body>
+</html>
