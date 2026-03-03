@@ -2,3 +2,12 @@ rabbitmq:
   max_priority: 3
   queue_name: dify_job_queue
   url: amqp://user:root@localhost:5672/
+
+dify:
+  api_base_url: http://192.168.199.182/v1
+  api_key: dataset-ru6CLza4dlhGo7DBu4hAEn6H
+
+server:
+  host: 0.0.0.0
+  port: 8000
+  upload_dir: ./uploads
