@@ -1,11 +1,9 @@
+# 敏感配置已迁移到 .env 文件，请参考 .env.example
+# 此文件仅作为降级方案，当 .env 中缺少对应变量时使用
+
 rabbitmq:
   max_priority: 3
   queue_name: dify_job_queue
-  url: amqp://user:root@localhost:5672/
-
-dify:
-  api_base_url: http://192.168.199.182/v1
-  api_key: dataset-ru6CLza4dlhGo7DBu4hAEn6H
 
 server:
   host: 0.0.0.0

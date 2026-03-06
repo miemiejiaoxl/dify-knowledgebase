@@ -29,15 +29,31 @@ export const listDocuments = (datasetId, page = 1, limit = 20, keyword = '') =>
 export const deleteDocument = (datasetId, documentId) =>
   client.delete(`/datasets/${datasetId}/documents/${documentId}`)
 
-// 上传 API
-export const uploadFiles = (datasetId, files, uploadConfig) => {
-  const formData = new FormData()
-  files.forEach((file) => formData.append('files', file))
-  formData.append('config', JSON.stringify(uploadConfig))
-  return client.post(`/datasets/${datasetId}/upload`, formData, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-    timeout: 120000,
-  })
+// 上传 API — 分批上传，每批 BATCH_SIZE 个文件
+const BATCH_SIZE = 20
+
+export const uploadFiles = async (datasetId, files, uploadConfig, onProgress) => {
+  const total = files.length
+  let completed = 0
+  const allJobs = []
+
+  for (let i = 0; i < total; i += BATCH_SIZE) {
+    const batch = files.slice(i, i + BATCH_SIZE)
+    const formData = new FormData()
+    batch.forEach((file) => formData.append('files', file))
+    formData.append('config', JSON.stringify(uploadConfig))
+
+    const res = await client.post(`/datasets/${datasetId}/upload`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 300000,
+    })
+
+    completed += batch.length
+    if (res.data?.jobs) allJobs.push(...res.data.jobs)
+    onProgress?.(completed, total)
+  }
+
+  return { data: { jobs: allJobs, total: allJobs.length } }
 }
 
 // 嵌入模型 API

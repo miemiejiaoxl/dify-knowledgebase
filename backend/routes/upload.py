@@ -5,7 +5,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, File, Form, UploadFile
 from backend.config import get_config
-from backend.mq.producer import publish_job
+from backend.mq.producer import publish_jobs_batch
 
 router = APIRouter(tags=["upload"])
 
@@ -24,9 +24,10 @@ async def upload_files(
     embedding_model = upload_config.get("embedding_model", "")
     embedding_model_provider = upload_config.get("embedding_model_provider", "")
 
-    # 构建 process_rule
+    # 构建 process_rule 和 doc_form
     if segmentation_mode == "hierarchical":
         hs = upload_config.get("hierarchical_settings", {})
+        doc_form = "hierarchical_model"
         process_rule = {
             "mode": "hierarchical",
             "rules": {
@@ -42,11 +43,13 @@ async def upload_files(
                 "subchunk_segmentation": {
                     "separator": hs.get("subchunk_separator", "\n"),
                     "max_tokens": hs.get("subchunk_max_tokens", 200),
+                    "chunk_overlap": hs.get("subchunk_chunk_overlap", 50),
                 },
             },
         }
     else:
         gs = upload_config.get("generic_settings", {})
+        doc_form = "text_model"
         process_rule = {
             "mode": "custom",
             "rules": {
@@ -66,15 +69,17 @@ async def upload_files(
     upload_dir = Path(app_config["server"]["upload_dir"])
 
     jobs = []
+    messages = []
     for file in files:
         job_id = str(uuid.uuid4())
         job_dir = upload_dir / job_id
         job_dir.mkdir(parents=True, exist_ok=True)
 
-        # 保存文件
+        # 流式写入文件，避免一次性加载到内存
         file_path = job_dir / file.filename
-        content = await file.read()
-        file_path.write_bytes(content)
+        with open(file_path, "wb") as f:
+            while chunk := await file.read(65536):
+                f.write(chunk)
 
         # 构建消息
         message = {
@@ -83,15 +88,17 @@ async def upload_files(
             "file_path": str(file_path),
             "original_filename": file.filename,
             "indexing_technique": indexing_technique,
+            "doc_form": doc_form,
             "process_rule": process_rule,
             "embedding_model": embedding_model,
             "embedding_model_provider": embedding_model_provider,
             "created_at": datetime.now(timezone.utc).isoformat(),
         }
 
-        # 发送到 RabbitMQ
-        publish_job(message, priority=priority)
-
+        messages.append(message)
         jobs.append({"job_id": job_id, "filename": file.filename, "priority": priority})
+
+    # 批量发布到 RabbitMQ（单连接）
+    publish_jobs_batch(messages, priority=priority)
 
     return {"jobs": jobs, "total": len(jobs)}

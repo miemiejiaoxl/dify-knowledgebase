@@ -1,11 +1,13 @@
 import json
 import logging
+import os
 import time
 from pathlib import Path
 
 import httpx
 import pika
 import yaml
+from dotenv import load_dotenv
 
 logging.basicConfig(
     level=logging.INFO,
@@ -16,10 +18,41 @@ logger = logging.getLogger(__name__)
 MAX_RETRIES = 3
 
 
+class DifyClientError(Exception):
+    """不可重试的 Dify API 错误（如 400 参数错误）。"""
+    pass
+
+
 def load_config():
-    config_path = Path(__file__).parent.parent / "config.yaml"
-    with open(config_path, "r", encoding="utf-8") as f:
-        return yaml.safe_load(f)
+    env_path = Path(__file__).parent.parent / ".env"
+    load_dotenv(env_path)
+
+    yaml_config = {}
+    yaml_path = Path(__file__).parent.parent / "config.yaml"
+    if yaml_path.exists():
+        with open(yaml_path, "r", encoding="utf-8") as f:
+            yaml_config = yaml.safe_load(f) or {}
+
+    rmq_yaml = yaml_config.get("rabbitmq", {})
+    dify_yaml = yaml_config.get("dify", {})
+    server_yaml = yaml_config.get("server", {})
+
+    return {
+        "rabbitmq": {
+            "url": os.environ.get("RABBITMQ_URL", rmq_yaml.get("url", "")),
+            "queue_name": os.environ.get("RABBITMQ_QUEUE_NAME", rmq_yaml.get("queue_name", "dify_job_queue")),
+            "max_priority": int(os.environ.get("RABBITMQ_MAX_PRIORITY", rmq_yaml.get("max_priority", 3))),
+        },
+        "dify": {
+            "api_base_url": os.environ.get("DIFY_API_BASE_URL", dify_yaml.get("api_base_url", "")),
+            "api_key": os.environ.get("DIFY_API_KEY", dify_yaml.get("api_key", "")),
+        },
+        "server": {
+            "host": os.environ.get("SERVER_HOST", server_yaml.get("host", "0.0.0.0")),
+            "port": int(os.environ.get("SERVER_PORT", server_yaml.get("port", 8000))),
+            "upload_dir": os.environ.get("UPLOAD_DIR", server_yaml.get("upload_dir", "./uploads")),
+        },
+    }
 
 
 def upload_to_dify(config, message):
@@ -37,10 +70,14 @@ def upload_to_dify(config, message):
         "indexing_technique": message["indexing_technique"],
         "process_rule": message["process_rule"],
     }
+    if message.get("doc_form"):
+        data_payload["doc_form"] = message["doc_form"]
     if message.get("embedding_model"):
         data_payload["embedding_model"] = message["embedding_model"]
     if message.get("embedding_model_provider"):
         data_payload["embedding_model_provider"] = message["embedding_model_provider"]
+
+    logger.info(f"[{message['job_id']}] Dify data payload: {json.dumps(data_payload, indent=2, ensure_ascii=False)}")
 
     with open(file_path, "rb") as f:
         files = {"file": (message["original_filename"], f)}
@@ -52,6 +89,15 @@ def upload_to_dify(config, message):
 
     if resp.status_code == 200:
         return resp.json()
+    elif resp.status_code == 400:
+        # 400 errors are not retryable (e.g. doc_form conflict)
+        error_msg = resp.text
+        try:
+            error_data = resp.json()
+            error_msg = error_data.get("message", resp.text)
+        except Exception:
+            pass
+        raise DifyClientError(f"Dify API 400: {error_msg}")
     else:
         raise Exception(f"Dify API error {resp.status_code}: {resp.text}")
 
@@ -79,6 +125,11 @@ def process_message(config, body):
             logger.info(f"[{job_id}] Upload success: {result.get('document', {}).get('id', 'unknown')}")
             cleanup_file(message)
             return True
+        except DifyClientError as e:
+            # 400 等不可重试错误，直接放弃
+            logger.error(f"[{job_id}] Non-retryable error: {e}")
+            cleanup_file(message)
+            return False
         except Exception as e:
             logger.error(f"[{job_id}] Attempt {attempt} failed: {e}")
             if attempt < MAX_RETRIES:
